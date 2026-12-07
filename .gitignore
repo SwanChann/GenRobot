@@ -5,3 +5,5 @@ processed_data/
 record_data/
 validation/
 .codex/auxiliary_notes.md
+*.mp4
+*.mcap

@@ -1,10 +1,10 @@
 # GenRobot 数据后处理
 
-将同一次录制的 1 台 DAS Ego 和 2 台 DAS Finger 的原始 MCAP 合成一个可回放的 MCAP，并导出 Ego 在世界坐标系下的轨迹 CSV。合并包中，`robot0` 是 Ego，`robot1` 是左手，`robot2` 是右手。左右手产出相机、IMU 和磁编码器数据。手部 6D 位姿推理需要独立流程。[官方 Ego-Finger 数据说明](https://docs.genrobot.ai/zh/guides/das-ego-finger-data-introduction)
+将同一次录制的 1 台 DAS Ego 和 2 台 DAS Finger 的原始 MCAP 合成一个可回放的 MCAP，并导出 Ego 在世界坐标系下的轨迹 CSV。运行 `visualize.sh` 可将同组的头戴、左手和右手画面同步导出为带录音的 MP4。合并包中，`robot0` 是 Ego，`robot1` 是左手，`robot2` 是右手。左右手产出相机、IMU 和磁编码器数据。手部 6D 位姿推理需要独立流程。[官方 Ego-Finger 数据说明](https://docs.genrobot.ai/zh/guides/das-ego-finger-data-introduction)
 
 ## 安装与运行
 
-本项目实测环境为 Ubuntu 26.04 x86_64、Python 3.12 和 Bubblewrap 0.11.1。准备 `git`、`uv`、`apt-get`、`dpkg-deb`、`flock`、`rg` 以及支持 `--tmp-overlay` 的 `bwrap`。主机需允许当前用户创建用户命名空间。首次安装需联网，本机的镜像、OCI 缓存及工具共占约 16 GiB，采集数据和运行产物另计。
+本项目实测环境为 Ubuntu 26.04 x86_64、Python 3.12 和 Bubblewrap 0.11.1。准备 `git`、`uv`、`apt-get`、`dpkg-deb`、`flock`、`rg` 以及支持 `--tmp-overlay` 的 `bwrap`。主机需允许当前用户创建用户命名空间。MP4 预览的中文标签使用 `fonts-noto-cjk` 提供的 Noto Sans CJK 字体。首次安装需联网，本机的镜像、OCI 缓存及工具共占约 16 GiB，采集数据和运行产物另计。
 
 ```bash
 git clone https://github.com/SwanChann/GenRobot.git
@@ -55,6 +55,24 @@ record_data/20261207/
 
 退出码 `0` 表示所有组完成三设备处理。退出码 `1` 表示至少一组执行或产物检查失败，其他组的成功产物仍可使用。退出码 `2` 可表示缺件、文件无法识别或参数有误。补齐文件后重新运行同一条命令即可。[GenRobot Monitor](https://monitor.genrobot.com/#/index)
 
+## 导出三视角 MP4
+
+运行 `./setup.sh` 安装预览依赖；已有旧环境也可以重跑。将后处理命令打印的**批次目录**传给 `visualize.sh`。下面以实采批次为例，目录内有 `summary.json`。
+
+```bash
+batch=processed_data/20261207/20261207-162011-wdm6avc8
+./visualize.sh "$batch"
+```
+
+每组生成一段 30 fps 的 H.264 MP4。画面从左到右是 Ego 中央相机 2、左 Finger 相机 0 和右 Finger 相机 0。程序按设备消息头时间戳选取最近帧，截取三路可解码画面和 Ego 录音的共同时间段，并将 PCM 录音编码为 AAC。
+
+| 批次内的组状态 | 视频来源 | 文件（相对于批次目录） |
+|---|---|---|
+| `full_pass` | 从通过验收的合并包取画面和录音。原始 Finger 文件可用时，可利用裁切点之前的帧解码开头；仅有合并包时从可解码帧开始。 | `<UUID>/<UUID>_merged_paired.mp4` |
+| 三份原始文件齐全，官方流程停在 `qc` | 直接对齐三个原始包，画面标明“原始采集预览 · QC 未通过”。该组沿用原来的质检结论。 | `<UUID>/<UUID>_raw_paired.mp4` |
+
+若只需预览一组，追加 `--group b87eae43`。原始数据搬迁后用 `--raw-dir <目录>` 指定新位置。用 `--output-root <目录>` 可将 MP4 写到其他位置，并保留按 UUID 分组的目录结构。每段视频在完整解码校验后才写入目标路径，重跑会替换同名 MP4。缺少设备或导出失败的组会打印原因，命令继续处理其余组，并以非零状态退出。
+
 ## 实采验证
 
 2026-12-07 批次共六份原始 MCAP，两组均识别到 Ego、左 Finger 和右 Finger。
@@ -63,3 +81,5 @@ record_data/20261207/
 |---|---|---|
 | `b87eae43` | 四步通过 | 合并包跨度 13.222 秒，CSV 有 382 个 Ego 位姿。两手相机各 381 帧，磁编码器各 636 条，左、右 IMU 分别为 2543、2544 条。 |
 | `7f301a33` | `qc` 拒绝，未生成三设备合并包 | 官方 QC 报告的 Ego、左手、右手时长分别为 5.7、6.2、6.2 秒，均低于 8 秒下限。 |
+
+用上述两组复跑 MP4 导出，合并包预览为 381 帧（12.70 秒），短录制的原始预览为 170 帧（5.67 秒）。两段均通过视频帧数和音频采样数回读校验。

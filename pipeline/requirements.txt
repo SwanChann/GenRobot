@@ -5,3 +5,5 @@ mcap-protobuf-support==0.6.0
 protobuf==7.36.2
 PyYAML==6.0.4
 zstandard==0.26.0
+av==19.0.2
+pillow==13.0.0
