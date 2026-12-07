@@ -1,0 +1,7 @@
+.runtime/
+.venv/
+__pycache__/
+processed_data/
+record_data/
+validation/
+.codex/auxiliary_notes.md

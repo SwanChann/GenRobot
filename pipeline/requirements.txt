@@ -1,0 +1,7 @@
+aenum==3.1.17
+lz4==4.4.5
+mcap==1.7.0
+mcap-protobuf-support==0.6.0
+protobuf==7.36.2
+PyYAML==6.0.4
+zstandard==0.26.0

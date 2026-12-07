@@ -1,0 +1,24 @@
+#!/usr/bin/python3
+"""Private adapter for the docker run invocation in delivery-pipeline 1.0.4."""
+import argparse
+import os
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runtime import IMAGES, REGISTRY, image_command
+
+parser = argparse.ArgumentParser()
+parser.add_argument("command", choices=["run"])
+parser.add_argument("--rm", action="store_true")
+parser.add_argument("--network", choices=["none"], required=True)
+parser.add_argument("--user", choices=[f"{os.getuid()}:{os.getgid()}"], required=True)
+parser.add_argument("-e", action="append", choices=["HOME=/tmp"], default=[])
+parser.add_argument("-v", action="append", default=[])
+images = {REGISTRY + ref: step for step, (ref, _) in IMAGES.items() if step != "ego"}
+parser.add_argument("image", choices=images)
+parser.add_argument("args", nargs=argparse.REMAINDER)
+options = parser.parse_args()
+cmd = image_command(images[options.image], [v.rsplit(":", 2) for v in options.v],
+                    options.args, env={"HOME": "/tmp"}, uid=os.getuid(), gid=os.getgid())
+os.execvp(cmd[0], cmd)

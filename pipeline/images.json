@@ -1,0 +1,7 @@
+{
+  "ego": ["ego_slam-integrated:v0.2.32", "sha256:b94772a947e21dd94b4d3205c5e8326ef096f84800f17c0e4807f78ec7a9be0c"],
+  "qc": ["genimage:qc-v1.0.5", "sha256:deaa7719a17f07a813b079f47a8b6584b906478b92a42836a9308b5e5fd26e8e"],
+  "merge": ["genimage:merge-v1.0.5", "sha256:dcdf904dd2f492a194e30e97f5de3f58d1fd992c85b198145b4d95dda715ba59"],
+  "vio": ["genimage:vio-v1.0.5", "sha256:b90366b62b56447805cee68208c3b4658c28f01d27c8bc4cb55f6b92855ca24f"],
+  "vio_check": ["genimage:vio_check-v1.0.5", "sha256:d96038d828f155f635bdeb0089ef976db50439abd9f6d5a25aa739082389a7df"]
+}
