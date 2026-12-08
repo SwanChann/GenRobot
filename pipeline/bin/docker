@@ -15,7 +15,7 @@ parser.add_argument("--network", choices=["none"], required=True)
 parser.add_argument("--user", choices=[f"{os.getuid()}:{os.getgid()}"], required=True)
 parser.add_argument("-e", action="append", choices=["HOME=/tmp"], default=[])
 parser.add_argument("-v", action="append", default=[])
-images = {REGISTRY + ref: step for step, (ref, _) in IMAGES.items() if step != "ego"}
+images = {REGISTRY + ref: step for step, (ref, _) in IMAGES.items() if step in ("qc", "merge", "vio", "vio_check")}
 parser.add_argument("image", choices=images)
 parser.add_argument("args", nargs=argparse.REMAINDER)
 options = parser.parse_args()

@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Bootstrap the local Ubuntu x86_64 runtime with Ubuntu packages and pinned vendor images.
 set -euo pipefail
+with_pose=0
+case "$#:${1:-}" in
+    0:) ;;
+    1:--with-finger-pose) with_pose=1 ;;
+    *) echo '用法: ./setup.sh [--with-finger-pose]' >&2; exit 2 ;;
+esac
 cd -- "$(dirname -- "$0")"
 project_dir=$PWD
 runtime=$PWD/.runtime
@@ -30,12 +36,17 @@ wheel=$vendor/delivery_pipeline-1.0.4-py3-none-any.whl
 echo "be7f174bccc620d67bb48b72a2dbea8afc0e6ccec88e4956b3f584412887e99e  $wheel" | sha256sum -c -
 [[ -x .venv/bin/python ]] || uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r pipeline/requirements.txt "$wheel"
+if ((with_pose)); then
+    uv pip install --python .venv/bin/python numpy==2.2.6 scipy==1.15.3
+fi
 
 tmpdir=$(mktemp -d "$runtime/setup-XXXXXXXX")
 trap 'rm -rf -- "$tmpdir"' EXIT
-.venv/bin/python - <<'PY' > "$tmpdir/images"
-import json
+.venv/bin/python - "$with_pose" <<'PY' > "$tmpdir/images"
+import json, sys
 for name, (tag, digest) in json.load(open("pipeline/images.json")).items():
+    if name == "pose6d" and sys.argv[1] == "0":
+        continue
     print(name, tag.split(":")[0], digest)
 PY
 while read -r step repo digest; do

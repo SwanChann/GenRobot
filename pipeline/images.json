@@ -3,5 +3,6 @@
   "qc": ["genimage:qc-v1.0.5", "sha256:deaa7719a17f07a813b079f47a8b6584b906478b92a42836a9308b5e5fd26e8e"],
   "merge": ["genimage:merge-v1.0.5", "sha256:dcdf904dd2f492a194e30e97f5de3f58d1fd992c85b198145b4d95dda715ba59"],
   "vio": ["genimage:vio-v1.0.5", "sha256:b90366b62b56447805cee68208c3b4658c28f01d27c8bc4cb55f6b92855ca24f"],
-  "vio_check": ["genimage:vio_check-v1.0.5", "sha256:d96038d828f155f635bdeb0089ef976db50439abd9f6d5a25aa739082389a7df"]
+  "vio_check": ["genimage:vio_check-v1.0.5", "sha256:d96038d828f155f635bdeb0089ef976db50439abd9f6d5a25aa739082389a7df"],
+  "pose6d": ["genimage:pose6d-v2.2.8-20261028192357-offline1", "sha256:ec67049ddca9904829970017ef764784436b5a67c5d40547f89ee7c6c2a729d5"]
 }

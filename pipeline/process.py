@@ -163,6 +163,7 @@ def main():
     parser = argparse.ArgumentParser(description="按采集组处理原始 MCAP；三文件齐全时自动运行双 Finger + Ego 流程")
     parser.add_argument("input_dir", type=Path, help="同一层级存放原始 MCAP 的目录")
     parser.add_argument("--output-root", type=Path, help="批次目录的父目录，默认 processed_data/<输入目录名>")
+    parser.add_argument("--with-finger-pose", action="store_true", help="对通过三设备检查的组继续估计双夹爪轨迹")
     args = parser.parse_args()
     source = args.input_dir.resolve()
     if not source.is_dir():
@@ -177,16 +178,21 @@ def main():
     run = Path(tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=output))
     matched = {Path(i.path).name for g in groups for i in g.items}
     skipped = sorted(p.name for p in source.glob("*.mcap") if p.name not in matched)
-    summary = {"input_dir": str(source), "images": IMAGES, "unmatched_files": skipped, "groups": []}
+    summary = {"input_dir": str(source), "images": {s: IMAGES[s] for s in ("ego", *STEPS)},
+               "unmatched_files": skipped, "groups": []}
     print(run, flush=True)
     for group in groups:
         print(f"处理 {group.uuid}", flush=True)
         result = process_group(group, source, run)
         summary["groups"].append(result)
         write_json(run / "summary.json", summary)
+        if args.with_finger_pose and result["status"] == "full_pass":
+            from finger_trajectory import run_group
+            result["finger_trajectory"] = run_group(run, result)
+            write_json(run / "summary.json", summary)
         print(result["status"], result.get("error", ""), "缺件", result["missing_roles"], flush=True)
     statuses = {g["status"] for g in summary["groups"]}
-    if "failed" in statuses:
+    if "failed" in statuses or any(g.get("finger_trajectory", {}).get("status") == "failed" for g in summary["groups"]):
         return 1
     return 2 if skipped or statuses != {"full_pass"} else 0
 

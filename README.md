@@ -1,6 +1,6 @@
 # GenRobot 数据后处理
 
-将同一次录制的 1 台 DAS Ego 和 2 台 DAS Finger 的原始 MCAP 合成一个可回放的 MCAP，并导出 Ego 在世界坐标系下的轨迹 CSV。运行 `visualize.sh` 可将同组的头戴、左手和右手画面同步导出为带录音的 MP4。合并包中，`robot0` 是 Ego，`robot1` 是左手，`robot2` 是右手。左右手产出相机、IMU 和磁编码器数据。手部 6D 位姿推理需要独立流程。[官方 Ego-Finger 数据说明](https://docs.genrobot.ai/zh/guides/das-ego-finger-data-introduction)
+将同一次录制的 1 台 DAS Ego 和 2 台 DAS Finger 的原始 MCAP 合成一个可回放的 MCAP，并导出 Ego 在世界坐标系下的轨迹 CSV。运行 `visualize.sh` 可将同组的头戴、左手和右手画面同步导出为带录音的 MP4。合并包中，`robot0` 是 Ego，`robot1` 是左手，`robot2` 是右手。左右手产出相机、IMU 和磁编码器数据。通过三设备质检后，可用本地 NVIDIA GPU 估计双夹爪的 6D 轨迹。[官方 Ego-Finger 数据说明](https://docs.genrobot.ai/zh/guides/das-ego-finger-data-introduction)
 
 ## 安装与运行
 
@@ -55,6 +55,27 @@ record_data/20261207/
 
 退出码 `0` 表示所有组完成三设备处理。退出码 `1` 表示至少一组执行或产物检查失败，其他组的成功产物仍可使用。退出码 `2` 可表示缺件、文件无法识别或参数有误。补齐文件后重新运行同一条命令即可。[GenRobot Monitor](https://monitor.genrobot.com/#/index)
 
+## 获取左右夹爪轨迹
+
+首次运行 `./setup.sh --with-finger-pose` 安装官方离线 Pose6D 镜像及轨迹导出依赖。镜像压缩后约 16 GB，需要可运行 CUDA 的 NVIDIA GPU。已处理过的批次可以直接使用合并 MCAP，不用重跑 Ego VIO。
+
+```bash
+batch=processed_data/20261207/20261207-162011-wdm6avc8
+./finger_trajectory.sh "$batch" --group b87eae43
+```
+
+新采集可直接运行 `./postprocess.sh record_data/20261207 --with-finger-pose`。程序只对三设备质检通过的组执行 GPU 推理。固定版本为官方离线镜像 `pose6d-v2.2.8-20261028192357-offline1`，使用其中的 Python/CUDA 入口 `runtime.cli` 和随镜像分发的模型。本机 Intel Core 7 245HX 和 RTX 5060 Laptop（8 GB）已实测。算法在禁用网络的环境中读取合并包的六路 Ego 图像、标定、Ego 位姿和手部 IMU。[官方 Finger 坐标系定义](https://docs.genrobot.ai/zh/products/das-finger)
+
+每次运行的输出保存在 `<批次>/<UUID>/finger_trajectory/run-*/`。先查看该目录的 `result.json`，确认 `status` 为 `success` 并比较每只手的有效样本数和配对数。
+
+| 文件 | 内容 |
+|---|---|
+| `vendor/recording_infer_result.mcap` | 含原观测和推理轨迹。该版本用 `/robot1/finger/eef_pose`、`/robot2/finger/eef_pose` 保存滤波后的左右 Finger 世界系位姿。 |
+| `left_trajectory.csv`、`right_trajectory.csv` | `world_*` 为世界系位姿，`ego_*` 为对应时刻的 Ego 设备系位姿。位置单位为米，四元数按 `qx,qy,qz,qw` 排列。两列纳秒时间戳分别来自 Ego 和手部位姿消息。 |
+| `vendor/result.json`、`inference.log` | 官方推理统计、GPU 诊断和错误信息。本机原生 C++ 入口要求 AVX-512，项目使用镜像自带的 Python 入口。TensorRT 还会提示预编译引擎与笔记本 GPU 型号有差异。 |
+
+CSV 仅使用官方标记 `pose_valid=true` 的手部位姿。以 Ego 位姿时间为基准，取 5 ms 以内最近的一条手部估计，每条估计至多使用一次。程序计算 `T_ego_hand = inverse(T_world_ego) × T_world_hand`，并检查时间戳、坐标系和四元数。超出窗口的帧跳过，原始推理时轴保留在 MCAP 中。本步骤执行本地回读校验，未运行独立的官方 `pose6d_check`。
+
 ## 导出三视角 MP4
 
 运行 `./setup.sh` 安装预览依赖；已有旧环境也可以重跑。将后处理命令打印的**批次目录**传给 `visualize.sh`。下面以实采批次为例，目录内有 `summary.json`。
@@ -83,3 +104,5 @@ batch=processed_data/20261207/20261207-162011-wdm6avc8
 | `7f301a33` | `qc` 拒绝，未生成三设备合并包 | 官方 QC 报告的 Ego、左手、右手时长分别为 5.7、6.2、6.2 秒，均低于 8 秒下限。 |
 
 用上述两组复跑 MP4 导出，合并包预览为 381 帧（12.70 秒），短录制的原始预览为 170 帧（5.67 秒）。两段均通过视频帧数和音频采样数回读校验。
+
+长录制 `b87eae43` 的 Pose6D 输出在每侧有 383 条标记有效的估计。Ego 中央相机开头有两条相同帧序号的消息，间隔 264 ns。按 382 个 Ego 位姿配对后，两侧 CSV 各 382 行，覆盖 12.7004 秒，手部估计与 Ego 位姿的消息头时间戳最大差 376 ns。
